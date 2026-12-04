@@ -52,16 +52,6 @@ def read_tiff_stack(
 
 
 
-
-
-from pathlib import Path
-from typing import Sequence
-
-import numpy as np
-import numpy.typing as npt
-import tifffile
-
-
 def save_tiff_stack(
     stack: np.ndarray,
     path: str | Path,
