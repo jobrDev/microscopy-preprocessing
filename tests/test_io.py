@@ -322,13 +322,15 @@ class TestSaveTiffStackMetadata:
         with tifffile.TiffFile(out) as tif:
             assert tif.series[0].axes == "YX"
 
-    def test_no_axes_does_not_set_explicit_axes(self, tmp_path, stack_3d):
+
+    def test_defaults_to_zyx_for_3d_stack(self, tmp_path, stack_3d):
         out = save_tiff_stack(stack_3d, tmp_path, "out")
 
         with tifffile.TiffFile(out) as tif:
-            # With no metadata, tifffile falls back to its own default axes
-            # (not the user-requested T/Z).
-            assert tif.series[0].axes not in ("TYX", "ZYX")
+            assert tif.series[0].axes == "ZYX"
+            assert tif.series[0].shape == stack_3d.shape
+
+
 
     @pytest.mark.parametrize("axes", ["YX", "TZYX", "T", ""])
     def test_axes_length_mismatch_raises(self, tmp_path, stack_3d, axes):
@@ -491,3 +493,26 @@ class TestSaveTiffStackValidation:
             save_tiff_stack(stack_3d, target, "out", indices=[100])
 
         assert not target.exists()
+
+def test_save_tiff_stack_imagej_dimensions(tmp_path):
+    stack = np.random.default_rng(0).random(
+        (9, 64, 64)
+    ).astype(np.float32)
+
+    output = save_tiff_stack(
+        stack=stack,
+        path=tmp_path,
+        filename="sim_raw",
+    )
+
+    with tifffile.TiffFile(output) as tif:
+        metadata = tif.imagej_metadata
+
+        assert metadata is not None
+
+        assert metadata["images"] == 9
+        assert metadata["slices"] == 9
+
+        # ImageJ omits dimensions when they have their default value of 1.
+        assert metadata.get("channels", 1) == 1
+        assert metadata.get("frames", 1) == 1

@@ -54,6 +54,14 @@ def read_tiff_stack(
 
 
 
+from pathlib import Path
+from typing import Sequence
+
+import numpy as np
+import numpy.typing as npt
+import tifffile
+
+
 def save_tiff_stack(
     stack: np.ndarray,
     path: str | Path,
@@ -69,18 +77,18 @@ def save_tiff_stack(
     Parameters
     ----------
     stack : np.ndarray
-        Input image stack.
+        Input image data. Expected dimensions are YX for 2D images
+        and ZYX for 3D stacks by default.
     path : str | Path
         Output directory.
     filename : str
         Output filename, with or without TIFF extension.
     indices : Sequence[int] | None, optional
         Indices along the first axis to save.
-        If None, the entire stack is saved.
     axes : str | None, optional
-        Image axes metadata (e.g. 'TYX', 'ZYX').
-        If None, no axes metadata is written.
-    dtype : np.dtype, optional
+        Image axes metadata. Defaults to YX for 2D images
+        and ZYX for 3D images.
+    dtype : type[np.generic], optional
         Output data type. Defaults to np.float32.
     imagej : bool, optional
         Whether to write an ImageJ-compatible TIFF.
@@ -115,8 +123,13 @@ def save_tiff_stack(
 
         index_array = np.asarray(indices)
 
-        if index_array.ndim != 1 or not np.issubdtype(index_array.dtype, np.integer):
-            raise TypeError("indices must be a one-dimensional sequence of integers.")
+        if (
+            index_array.ndim != 1
+            or not np.issubdtype(index_array.dtype, np.integer)
+        ):
+            raise TypeError(
+                "indices must be a one-dimensional sequence of integers."
+            )
 
         if len(index_array) == 0:
             raise ValueError("indices cannot be empty.")
@@ -128,12 +141,28 @@ def save_tiff_stack(
 
         stack = stack[index_array]
 
-    # Validate axes metadata
-    if axes is not None:
-        if len(axes) != stack.ndim:
+    # Assign default axes
+    if axes is None:
+        axes = {
+            2: "YX",
+            3: "ZYX",
+        }.get(stack.ndim)
+
+        if axes is None:
             raise ValueError(
-                f"axes '{axes}' does not match stack dimensionality ({stack.ndim})."
+                f"Cannot infer axes for a {stack.ndim}D array. "
+                "Please specify axes explicitly."
             )
+
+    # Validate axes
+    if len(axes) != stack.ndim:
+        raise ValueError(
+            f"axes '{axes}' does not match stack dimensionality "
+            f"({stack.ndim})."
+        )
+
+    if len(set(axes)) != len(axes):
+        raise ValueError("axes must contain unique axis identifiers.")
 
     # Create output directory
     output_path = Path(path)
@@ -145,7 +174,7 @@ def save_tiff_stack(
     stack = stack.astype(dtype, copy=False)
 
     # Write TIFF
-    metadata = {"axes": axes} if axes is not None else None
+    metadata = {"axes": axes}
 
     tifffile.imwrite(
         output_path,
@@ -155,6 +184,5 @@ def save_tiff_stack(
     )
 
     return output_path
-
 
 
