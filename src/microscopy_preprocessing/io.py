@@ -25,7 +25,7 @@ def read_tiff_stack(
         TIFF filename, with or without extension.
     dtype : type[np.generic] | None, optional
         Optional output data type. If None, preserve original dtype.
-
+    
     Returns
     -------
     np.ndarray
